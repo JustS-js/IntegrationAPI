@@ -9,11 +9,9 @@ import justs_js.integrationapi.api.ApiIntegration;
 import justs_js.integrationapi.api.exception.InvalidTokenException;
 import justs_js.integrationapi.impl.donationalerts.socketio.event.DonationAlertsEvent;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Please consider that this api is very unstable.
@@ -63,16 +61,20 @@ public class DonationAlertsIntegrationImpl extends ApiIntegration<DonationAlerts
 
     @Override
     protected void disconnect() throws Exception {
-        webSocketClient.close();
+        if (webSocketClient != null) webSocketClient.close();
     }
 
     @Override
     protected void onShutdown() throws Exception {
-
+        webSocketClient = null;
     }
 
     private void handleSocketMessage(JsonObject message) {
 
+        if (!message.has("alert_type") || message.get("alert_type").isJsonNull()) {
+            LOGGER.debug("DA message without alert_type: {}", message);
+            return;
+        }
         String type = message.get("alert_type").getAsString();
 
         Class<? extends DonationAlertsEvent> eventClass = DonationAlertsEventTypes.getInstance().get(type);
@@ -85,20 +87,18 @@ public class DonationAlertsIntegrationImpl extends ApiIntegration<DonationAlerts
             // and the "fake" notification has "header" field.
             return;
         }
+        if (!getConfig().getEnabledEvents().isEmpty() && !getConfig().isEventEnabled(eventClass)) {
+            return; // the config lists events and this one is not among them
+        }
 
         try {
-            Constructor<? extends DonationAlertsEvent> eventConstructor = eventClass.getDeclaredConstructor(
-                    String.class,
-                    String.class,
-                    JsonObject.class
-            );
-            DonationAlertsEvent eventInstance = eventConstructor.newInstance(
-                    UUID.randomUUID().toString(),
-                    getConfig().getApiName(),
-                    message
-            );
+            DonationAlertsEvent eventInstance = eventClass
+                    .getDeclaredConstructor(String.class, String.class, JsonObject.class)
+                    .newInstance(UUID.randomUUID().toString(), getConfig().getApiName(), message);
             publishEvent(eventInstance);
-        } catch (InvocationTargetException | IllegalAccessException | InstantiationException | NoSuchMethodException e) {
+        } catch (InvocationTargetException e) {
+            handleError(new IllegalStateException("Cannot parse DA alert type " + type + ": " + e.getCause(), e.getCause()));
+        } catch (ReflectiveOperationException e) {
             handleError(e);
         }
     }
@@ -115,8 +115,9 @@ public class DonationAlertsIntegrationImpl extends ApiIntegration<DonationAlerts
 
             this.socket = IO.socket(serverUri, options);
             this.socket
+                    // EVENT_CONNECT fires after every successful (re)connect, so "add-user" is
+                    // sent exactly once per connection. The extra "reconnect" listener sent it twice.
                     .on(Socket.EVENT_CONNECT, this::onConnection)
-                    .on("reconnect", this::onReconnection)
                     .on(Socket.EVENT_CONNECT_ERROR, this::onError)
                     .on("error", this::onError)
                     .on("donation", this::onDonation);
@@ -126,17 +127,21 @@ public class DonationAlertsIntegrationImpl extends ApiIntegration<DonationAlerts
             this.socket.emit("add-user", Map.of("token", token));
         }
 
-        private void onReconnection(Object... objects) {
-            this.socket.emit("add-user", Map.of("token", token));
-        }
-
         private void onError(Object... objects) {
-            handleError((Exception)objects[0]);
+            // The payload is not always an Exception (String / JSONObject / nothing).
+            Object payload = objects.length > 0 ? objects[0] : null;
+            handleError(payload instanceof Throwable t ? t : new Exception("DonationAlerts socket error: " + payload));
         }
 
         private void onDonation(Object... objects) {
-            String jsonMessage = (String)objects[0];
-            handleSocketMessage(JsonParser.parseString(jsonMessage).getAsJsonObject());
+            // Exceptions must not escape into socket.io's EventThread: they bypass the ErrorHandler.
+            try {
+                if (objects.length == 0 || objects[0] == null) return;
+                String jsonMessage = objects[0].toString(); // String or org.json.JSONObject
+                handleSocketMessage(JsonParser.parseString(jsonMessage).getAsJsonObject());
+            } catch (Exception e) {
+                handleError(e);
+            }
         }
 
         public void connect() {

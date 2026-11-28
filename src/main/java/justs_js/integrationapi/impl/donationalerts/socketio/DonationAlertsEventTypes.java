@@ -10,11 +10,9 @@ public class DonationAlertsEventTypes extends EventTypes<DonationAlertsEvent> {
     public final Class<? extends DonationAlertsEvent> VKPLAY_SUBSCRIPTION_ACCEPTATION = register("29", DonationAlertsVKPlayGiftedSubscriptionAcceptationEvent.class);
     public final Class<? extends DonationAlertsEvent> VKPLAY_SUBSCRIPTION_PURCHASE = register("30", DonationAlertsVKPlaySubscriptionPurchaseEvent.class);
 
-    private static DonationAlertsEventTypes instance;
+    // Eager init: the lazy version was not thread-safe and could create two registries.
+    private static final DonationAlertsEventTypes INSTANCE = new DonationAlertsEventTypes();
     public static DonationAlertsEventTypes getInstance() {
-        if (instance == null) {
-            instance = new DonationAlertsEventTypes();
-        }
-        return instance;
+        return INSTANCE;
     }
 }

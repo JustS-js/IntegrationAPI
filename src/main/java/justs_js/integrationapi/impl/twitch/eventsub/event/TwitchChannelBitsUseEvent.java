@@ -28,8 +28,10 @@ public class TwitchChannelBitsUseEvent extends TwitchEvent {
         this.userName = rawData.get("user_name").getAsString();
         this.bits = rawData.get("bits").getAsInt();
         this.type = rawData.get("type").getAsString();
-        JsonObject message = rawData.getAsJsonObject("message");
-        this.messageText = message.get("text").getAsString();
+        // "message" is nullable per Twitch docs (e.g. Power-ups without text).
+        JsonObject message = rawData.has("message") && rawData.get("message").isJsonObject()
+                ? rawData.getAsJsonObject("message") : null;
+        this.messageText = message == null ? "" : message.get("text").getAsString();
     }
 
     public String getBroadcasterUserId() { return broadcasterUserId; }

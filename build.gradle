@@ -18,12 +18,6 @@ configurations {
 	compileClasspath.extendsFrom common
 	runtimeClasspath.extendsFrom common
 	developmentFabric.extendsFrom common
-	// Files in this configuration will be bundled into your mod using the Shadow plugin.
-	// Don't use the `shadow` configuration from the plugin itself as it's meant for excluding files.
-	shadowBundle {
-		canBeResolved = true
-		canBeConsumed = false
-	}
 }
 
 repositories {
@@ -38,7 +32,7 @@ loom {
 	splitEnvironmentSourceSets()
 
 	mods {
-		"modid" {
+		"integrationapi" {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
@@ -54,14 +48,7 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// web integration
-	//compileOnly "io.socket:socket.io-client:${project.socketio_version}"
-	//compileOnly "com.squareup.okhttp3:okhttp:${project.okhttp_version}"
-	//compileOnly "org.java-websocket:Java-WebSocket:${project.websocket_version}"
-	//shadowBundle "io.socket:socket.io-client:${project.socketio_version}"
-	//shadowBundle "com.squareup.okhttp3:okhttp:${project.okhttp_version}"
-	//shadowBundle "org.java-websocket:Java-WebSocket:${project.websocket_version}"
-
+	// web integration (Jar-in-Jar). `include` is not transitive, so every runtime dependency is listed.
 	implementation include("io.socket:socket.io-client:${project.socketio_version}")
 	implementation include("io.socket:engine.io-client:${project.socketio_version}")
 	implementation include("org.json:json:${project.json_version}")
@@ -71,6 +58,13 @@ dependencies {
 	implementation include("org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}")
 
 	implementation include("org.java-websocket:Java-WebSocket:${project.websocket_version}")
+
+	testImplementation "org.junit.jupiter:junit-jupiter:${project.junit_version}"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
 }
 
 processResources {

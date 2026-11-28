@@ -8,11 +8,9 @@ public class DonationAlertsCentrifugoEventTypes extends EventTypes<DonationAlert
     public final Class<? extends DonationAlertsCentrifugoEvent> GOAL = register("goal", DonationAlertsGoalEvent.class);
     public final Class<? extends DonationAlertsCentrifugoEvent> POLL = register("poll", DonationAlertsPollEvent.class);
 
-    private static DonationAlertsCentrifugoEventTypes instance;
+    // Eager init: the lazy version was not thread-safe and could create two registries.
+    private static final DonationAlertsCentrifugoEventTypes INSTANCE = new DonationAlertsCentrifugoEventTypes();
     public static DonationAlertsCentrifugoEventTypes getInstance() {
-        if (instance == null) {
-            instance = new DonationAlertsCentrifugoEventTypes();
-        }
-        return instance;
+        return INSTANCE;
     }
 }

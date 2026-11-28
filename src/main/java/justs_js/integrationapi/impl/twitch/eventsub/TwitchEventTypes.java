@@ -13,11 +13,9 @@ public class TwitchEventTypes extends EventTypes<TwitchEvent> {
     public final Class<? extends TwitchEvent> CHANNEL_SUBSCRIPTION_GIFT = register("channel.subscription.gift", TwitchChannelSubscriptionGiftEvent.class);
     public final Class<? extends TwitchEvent> CHANNEL_SUBSCRIPTION_MESSAGE = register("channel.subscription.message", TwitchChannelSubscriptionMessageEvent.class);
 
-    private static TwitchEventTypes instance;
+    // Eager init: the lazy version was not thread-safe and could create two registries.
+    private static final TwitchEventTypes INSTANCE = new TwitchEventTypes();
     public static TwitchEventTypes getInstance() {
-        if (instance == null) {
-            instance = new TwitchEventTypes();
-        }
-        return instance;
+        return INSTANCE;
     }
 }

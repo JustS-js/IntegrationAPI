@@ -20,11 +20,11 @@ public class DonationAlertsDonationEvent extends DonationAlertsCentrifugoEvent {
         super(eventId, apiName, rawData);
 
         this.id = rawData.get("id").getAsInt();
-        this.username = rawData.get("username").getAsString();
-        this.messageType = rawData.get("message_type").getAsString();
+        this.username = optString(rawData, "username", null);
+        this.messageType = optString(rawData, "message_type", "text");
         String message = "";
         if ("text".equals(this.messageType)) {
-            message = rawData.get("message").getAsString();
+            message = optString(rawData, "message", "");
         }
         this.message = message;
         this.amount = rawData.get("amount").getAsDouble();
@@ -35,7 +35,12 @@ public class DonationAlertsDonationEvent extends DonationAlertsCentrifugoEvent {
         this.recipientName = recipient.get("name").getAsString();
         this.recipientUserId = recipient.get("user_id").getAsInt();
         this.createdAt = rawData.get("created_at").getAsString();
-        this.reason = rawData.get("reason").getAsString();
+        this.reason = optString(rawData, "reason", null);
+    }
+
+    /** Missing or null fields must not throw: one odd payload used to lose the whole donation. */
+    private static String optString(JsonObject obj, String key, String fallback) {
+        return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : fallback;
     }
 
     public int getId() { return id; }
