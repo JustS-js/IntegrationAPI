@@ -9,9 +9,15 @@ import justs_js.integrationapi.api.ApiIntegration;
 import justs_js.integrationapi.api.exception.InvalidTokenException;
 import justs_js.integrationapi.impl.donationalerts.socketio.event.DonationAlertsEvent;
 
+import okhttp3.Dispatcher;
+import okhttp3.OkHttpClient;
+
 import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 import java.util.*;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Please consider that this api is very unstable.
@@ -24,6 +30,13 @@ import java.util.*;
  * */
 public class DonationAlertsIntegrationImpl extends ApiIntegration<DonationAlertsEvent> {
     private static final String BACKUP_WSS_URL = "wss://socket.donationalerts.com:443";
+    // Socket.IO closes asynchronously. Its HTTP workers must not hold the game open.
+    private static final OkHttpClient HTTP_CLIENT = new OkHttpClient.Builder()
+            .readTimeout(1, TimeUnit.MINUTES)
+            .dispatcher(new Dispatcher(new ThreadPoolExecutor(
+                    0, Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new SynchronousQueue<>(),
+                    Thread.ofPlatform().daemon().name("DonationAlerts OkHttp Dispatcher-", 0).factory())))
+            .build();
 
     public DonationAlertsIntegrationImpl(ApiConfig config) {
         super(config, DonationAlertsEventTypes.getInstance().getRegisteredClasses());
@@ -112,6 +125,8 @@ public class DonationAlertsIntegrationImpl extends ApiIntegration<DonationAlerts
             options.reconnectionDelayMax = 40_000;
             options.reconnectionDelay = 2_000;
             options.timeout = 30_000;
+            options.callFactory = HTTP_CLIENT;
+            options.webSocketFactory = HTTP_CLIENT;
 
             this.socket = IO.socket(serverUri, options);
             this.socket
