@@ -6,21 +6,12 @@ import justs_js.integrationapi.api.ApiConfig;
 import justs_js.integrationapi.api.ApiIntegration;
 import justs_js.integrationapi.api.exception.InvalidTokenException;
 import justs_js.integrationapi.impl.donatex.signalr.event.DonateXDonationEvent;
-import okhttp3.HttpUrl;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
-import okhttp3.WebSocket;
-import okhttp3.WebSocketListener;
+import okhttp3.*;
 
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
 
 /** Receives new donations from the public DonateX SignalR hub. */
 public final class DonateXIntegrationImpl extends ApiIntegration<DonateXDonationEvent> {
@@ -28,6 +19,9 @@ public final class DonateXIntegrationImpl extends ApiIntegration<DonateXDonation
     private static final String SEPARATOR = "\u001e";
     private final HttpUrl hub;
     private final OkHttpClient client = new OkHttpClient.Builder()
+            .dispatcher(new Dispatcher(new ThreadPoolExecutor(
+                    0, Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new SynchronousQueue<>(),
+                    Thread.ofPlatform().daemon().name("DonateX OkHttp Dispatcher-", 0).factory())))
             .callTimeout(Duration.ofSeconds(10))
             .followRedirects(false)
             .followSslRedirects(false)
